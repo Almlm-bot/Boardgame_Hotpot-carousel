@@ -23,7 +23,7 @@ export function PlayerMat({
   const pct = Math.min(100, (player.stomach / Math.max(1, player.cap)) * 100);
   return (
     <section
-      className="panel relative overflow-hidden p-3"
+      className="panel relative min-w-0 overflow-hidden p-3"
       style={{ borderColor: pot?.accent ?? "#7a4a22" }}
     >
       <div className="mb-2 flex items-start justify-between gap-2">
@@ -43,8 +43,8 @@ export function PlayerMat({
 
       <p className="mb-2 text-[11px] leading-snug text-[#5a2e1d]/80">{pot?.passive}</p>
 
-      <div className="grid grid-cols-[1fr_auto] gap-3">
-        <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 sm:gap-3">
+        <div className="grid min-w-0 grid-cols-3 gap-1 sm:gap-1.5">
           {player.cells.map((cell, i) => {
             const key = `${player.id}:${i}`;
             const hot = selected?.has(key);
@@ -96,9 +96,9 @@ export function PlayerMat({
           const id = player.sauces[i];
           const s = id ? SAUCES[id] : null;
           return (
-            <div key={i} className="min-h-14 rounded border border-dashed border-[#7a4a22]/50 bg-white/40 p-1.5 text-[11px]">
+            <div key={i} className="min-h-12 rounded border border-dashed border-[#7a4a22]/50 bg-white/40 p-1.5 text-[11px]">
               <div className="font-semibold">{s?.name ?? "蘸料槽"}</div>
-              <div className="opacity-70">{s?.text ?? "空"}</div>
+              <div className="line-clamp-2 opacity-70 max-md:hidden">{s?.text ?? "空"}</div>
             </div>
           );
         })}
@@ -114,17 +114,17 @@ export function PlayerMat({
               key={i}
               disabled={!mine || !s}
               onClick={() => s && onSkill?.(s.id)}
-              className="min-h-16 flex-1 rounded bg-[#3b2416] px-1.5 py-1 text-left text-[11px] text-[#f4e6c8] disabled:opacity-60"
+              className="min-h-12 min-w-0 flex-1 rounded bg-[#3b2416] px-1 py-1 text-left text-[11px] text-[#f4e6c8] disabled:opacity-60 sm:min-h-16 sm:px-1.5"
             >
-              <div className="font-semibold">{s?.name ?? "技能"}</div>
-              <div className="opacity-80">{s?.text ?? "空"}</div>
+              <div className="font-semibold leading-tight">{s?.name ?? "技能"}</div>
+              <div className="hidden opacity-80 md:block">{s?.text ?? "空"}</div>
             </button>
           );
         })}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <div className="text-[11px]">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 text-[11px]">
           <div className="font-semibold">专属提示（对你有 buff）</div>
           <div className="opacity-80">
             {player.privateHints.map((id) => FOODS[id]?.name).filter(Boolean).join("、") || "选锅后显示"}

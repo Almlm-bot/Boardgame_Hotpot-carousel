@@ -78,17 +78,17 @@ export function Lobby() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-8 px-4 py-10">
+    <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-3 py-6 sm:gap-8 sm:px-4 sm:py-10">
       <header className="cream-text text-center">
-        <div className="stamp bg-[#f4e6c8]/90">白盒试玩</div>
-        <h1 className="display mt-6 text-5xl text-[#e0b052] drop-shadow-[0_4px_0_#2a140c]">
+        <div className="stamp bg-[#f4e6c8]/90 text-sm sm:text-base">白盒试玩</div>
+        <h1 className="display mt-4 text-4xl text-[#e0b052] drop-shadow-[0_4px_0_#2a140c] sm:mt-6 sm:text-5xl">
           旋转小火锅
         </h1>
-        <p className="mt-2 text-lg opacity-90">自助大作战 · 2–4 人同时抢菜</p>
+        <p className="mt-2 text-base opacity-90 sm:text-lg">自助大作战 · 2–4 人同时抢菜</p>
       </header>
 
       {!user ? (
-        <form onSubmit={submitAuth} className="panel mx-auto w-full max-w-md p-6">
+        <form onSubmit={submitAuth} className="panel mx-auto w-full max-w-md">
           <div className="mb-4 flex gap-2">
             {(["login", "register"] as const).map((m) => (
               <button
@@ -130,7 +130,7 @@ export function Lobby() {
         </form>
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
-          <section className="panel p-6">
+          <section className="panel">
             <h2 className="display text-2xl">开新桌</h2>
             <p className="mt-1 text-sm opacity-80">你好，{user.username}。4 位房间码，可选密码。</p>
             <label className="mt-4 block text-sm">
@@ -154,7 +154,7 @@ export function Lobby() {
               退出登录
             </button>
           </section>
-          <section className="panel p-6">
+          <section className="panel">
             <h2 className="display text-2xl">加入已有桌</h2>
             <label className="mt-4 block text-sm">
               房间码
@@ -188,11 +188,11 @@ export function Lobby() {
       <p className="cream-text text-center text-sm" style={{ opacity: 0.8 }}>
         白盒：手牌全公开。30 VP 终局。本阶段无烧焦区。
       </p>
-      <section className="panel mx-auto w-full max-w-4xl p-4">
+      <section className="panel mx-auto w-full max-w-4xl">
         <h2 className="display text-xl">蘸料与技能（本白盒已按锁定 GDD 编码）</h2>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <img src="/media/sauces.png" alt="蘸料表" className="w-full rounded border border-[#7a4a22]" />
-          <img src="/media/skills.png" alt="技能表" className="w-full rounded border border-[#7a4a22]" />
+          <img src="/media/sauces.png" alt="蘸料表" className="h-auto max-h-72 w-full rounded border border-[#7a4a22] object-contain md:max-h-none" />
+          <img src="/media/skills.png" alt="技能表" className="h-auto max-h-72 w-full rounded border border-[#7a4a22] object-contain md:max-h-none" />
         </div>
       </section>
     </main>

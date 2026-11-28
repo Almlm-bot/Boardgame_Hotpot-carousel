@@ -16,6 +16,11 @@
 html,
 body {
   min-height: 100%;
+  overflow-x: clip;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -77,6 +82,56 @@ input,
 select,
 textarea {
   color: #2a140c;
+  font-size: 16px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.food-chip {
+  min-width: 0;
+  min-height: 2.75rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 999px 999px 70% 70%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.15), 0 4px 0 rgba(0, 0, 0, 0.25);
+}
+
+.chip-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+.sticky-actions {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.7rem 0.75rem calc(0.7rem + env(safe-area-inset-bottom));
+  background: rgba(43, 19, 12, 0.94);
+  border-top: 1px solid rgba(224, 176, 82, 0.35);
+}
+
+.sticky-actions > * {
+  flex: 1 1 auto;
+  min-height: 44px;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .sticky-actions {
+    display: none;
+  }
 }
 
 .stamp {
@@ -93,12 +148,6 @@ button {
   font-family: inherit;
 }
 
-.food-chip {
-  border-radius: 999px 999px 70% 70%;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.15), 0 4px 0 rgba(0, 0, 0, 0.25);
-}
-
 .reach {
   outline: 2px dashed #e0b052;
   outline-offset: 2px;
@@ -111,5 +160,34 @@ button {
 @keyframes pulse {
   50% {
     filter: brightness(1.15);
+  }
+}
+
+@media (max-width: 639px) {
+  .panel {
+    padding: 0.85rem;
+  }
+
+  .food-chip {
+    min-height: 2.5rem;
+    padding: 0.15rem 0.2rem !important;
+    border-radius: 10px 10px 40% 40%;
+  }
+
+  .belt-board {
+    max-width: 100%;
+  }
+
+  .room-code {
+    font-size: 1.85rem !important;
+    letter-spacing: 0.18em !important;
+  }
+
+  .stamp {
+    letter-spacing: 0.12em;
+  }
+
+  .reach {
+    outline-offset: 0;
   }
 }

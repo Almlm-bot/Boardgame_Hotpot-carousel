@@ -131,16 +131,17 @@ export function GameTable({ code }: { code: string }) {
 
   if (needPassword) {
     return (
-      <main className="mx-auto max-w-md px-4 py-16">
-        <form onSubmit={joinWithPassword} className="panel p-6">
+      <main className="mx-auto max-w-md px-3 py-10 sm:px-4 sm:py-16">
+        <form onSubmit={joinWithPassword} className="panel">
           <h1 className="display text-2xl">房间 {code} 需要密码</h1>
           <input
             className="mt-4 w-full rounded border border-[#7a4a22] px-3 py-2"
             value={joinPassword}
             onChange={(e) => setJoinPassword(e.target.value)}
+            autoComplete="current-password"
           />
           {error && <p className="mt-2 text-sm text-[#8b1e12]">{error}</p>}
-          <button className="mt-4 w-full rounded bg-[#8b1e12] py-2 text-[#f4e6c8]">加入</button>
+          <button className="btn-chili mt-4 w-full">加入</button>
         </form>
       </main>
     );
@@ -151,12 +152,45 @@ export function GameTable({ code }: { code: string }) {
   }
 
   const share = room.matchId ? `${window.location.origin}/match/${room.matchId}` : "";
+  const orderedPlayers = [...room.players].sort((a, b) => Number(a.id !== meId) - Number(b.id !== meId));
+  const phase = room.phase;
+  const hostId = room.hostId;
+  const playerCount = room.players.length;
+
+  function actionButtons() {
+    return (
+      <>
+        {phase === "lobby" && meId === hostId && (
+          <button type="button" onClick={() => act({ type: "start" })} className="btn-gold">
+            开局（{playerCount} 人）
+          </button>
+        )}
+        {phase === "action" && me && !me.ready && (
+          <button
+            type="button"
+            onClick={() => act({ type: "ready" })}
+            className="rounded bg-[#3d6b3a] px-4 py-2 font-semibold text-white"
+          >
+            结束本拍
+          </button>
+        )}
+        {phase === "action" && meId === hostId && (
+          <button type="button" onClick={() => act({ type: "forceReady" })} className="cream-text rounded bg-black/30 px-3 py-2 text-sm">
+            催拍
+          </button>
+        )}
+        <a href="/" className="cream-text grid place-items-center rounded bg-black/30 px-3 py-2 text-sm">
+          回大厅
+        </a>
+      </>
+    );
+  }
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 text-[#2a140c]">
+    <main className="mx-auto max-w-6xl px-3 py-4 pb-24 text-[#2a140c] md:pb-4">
       <header className="cream-text mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="display text-5xl tracking-[0.35em]">{room.code}</div>
+        <div className="min-w-0">
+          <div className="room-code display text-5xl tracking-[0.35em]">{room.code}</div>
           <div className="text-xs opacity-80">
             {room.hasPassword ? "有密码 · " : ""}
             {room.phase === "lobby" && "等待开局"}
@@ -166,34 +200,7 @@ export function GameTable({ code }: { code: string }) {
             {room.phase !== "lobby" && ` · 牌库 ${room.deckCount}（保留 ≥12）`}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {room.phase === "lobby" && meId === room.hostId && (
-            <button
-              type="button"
-              onClick={() => act({ type: "start" })}
-              className="btn-gold"
-            >
-              开局（{room.players.length} 人）
-            </button>
-          )}
-          {room.phase === "action" && me && !me.ready && (
-            <button
-              type="button"
-              onClick={() => act({ type: "ready" })}
-              className="rounded bg-[#3d6b3a] px-4 py-2 font-semibold text-white"
-            >
-              结束本拍
-            </button>
-          )}
-          {room.phase === "action" && meId === room.hostId && (
-            <button type="button" onClick={() => act({ type: "forceReady" })} className="rounded bg-black/30 px-3 py-2 text-sm">
-              催拍
-            </button>
-          )}
-          <a href="/" className="cream-text rounded bg-black/30 px-3 py-2 text-sm">
-            回大厅
-          </a>
-        </div>
+        <div className="hidden flex-wrap gap-2 md:flex">{actionButtons()}</div>
       </header>
 
       {error && (
@@ -233,16 +240,16 @@ export function GameTable({ code }: { code: string }) {
           <div className="space-y-3">
             <BeltBoard belt={room.belt} me={me} onTake={(cell) => act({ type: "take", cell })} />
             {skillMode && (
-              <div className="panel p-3 text-sm">
+              <div className="panel text-sm">
                 {skillMode === "cuishu" && "猛火催熟：点己锅 1–2 份，再确认。"}
                 {skillMode === "kongwen" && "加汤控温：点任意锅 1–2 份，再确认。"}
                 {skillMode === "gekong" && "隔空夹菜：点下面一名对手。"}
                 {targets.length > 0 && skillMode !== "gekong" && (
-                  <button type="button" className="ml-3 rounded bg-[#8b1e12] px-3 py-1 text-[#f4e6c8]" onClick={confirmSkill}>
+                  <button type="button" className="mt-2 mr-2 min-h-11 rounded bg-[#8b1e12] px-3 py-2 text-[#f4e6c8] sm:mt-0" onClick={confirmSkill}>
                     确认打出
                   </button>
                 )}
-                <button type="button" className="ml-2 text-xs underline" onClick={() => { setSkillMode(null); setTargets([]); }}>
+                <button type="button" className="mt-2 min-h-11 text-xs underline sm:mt-0" onClick={() => { setSkillMode(null); setTargets([]); }}>
                   取消
                 </button>
               </div>
@@ -250,10 +257,10 @@ export function GameTable({ code }: { code: string }) {
             {me?.pendingCombo && (
               <div className="panel p-3">
                 同色连击！摸一张：
-                <button className="ml-2 rounded bg-[#8b1e12] px-3 py-1 text-[#f4e6c8]" onClick={() => act({ type: "combo", kind: "skill" })}>
+                <button className="mt-2 mr-2 min-h-11 rounded bg-[#8b1e12] px-3 py-2 text-[#f4e6c8]" onClick={() => act({ type: "combo", kind: "skill" })}>
                   技能
                 </button>
-                <button className="ml-2 rounded bg-[#7a4a22] px-3 py-1 text-[#f4e6c8]" onClick={() => act({ type: "combo", kind: "sauce" })}>
+                <button className="mt-2 min-h-11 rounded bg-[#7a4a22] px-3 py-2 text-[#f4e6c8]" onClick={() => act({ type: "combo", kind: "sauce" })}>
                   蘸料
                 </button>
               </div>
@@ -261,10 +268,10 @@ export function GameTable({ code }: { code: string }) {
             {me?.pendingPill && (
               <div className="panel p-3">
                 即将撑爆（{FOODS[me.cells[me.pendingPill.cell]?.token.defId ?? ""]?.name}）。
-                <button className="ml-2 rounded bg-[#3d6b3a] px-3 py-1 text-white" onClick={() => act({ type: "eat", cell: me.pendingPill!.cell, usePill: true })}>
+                <button className="mt-2 mr-2 min-h-11 rounded bg-[#3d6b3a] px-3 py-2 text-white" onClick={() => act({ type: "eat", cell: me.pendingPill!.cell, usePill: true })}>
                   用消食片再吃
                 </button>
-                <button className="ml-2 rounded bg-[#8b1e12] px-3 py-1 text-[#f4e6c8]" onClick={() => act({ type: "eat", cell: me.pendingPill!.cell, force: true })}>
+                <button className="mt-2 min-h-11 rounded bg-[#8b1e12] px-3 py-2 text-[#f4e6c8]" onClick={() => act({ type: "eat", cell: me.pendingPill!.cell, force: true })}>
                   硬吃撑爆
                 </button>
               </div>
@@ -278,17 +285,8 @@ export function GameTable({ code }: { code: string }) {
             </ol>
           </div>
           <div className="space-y-3">
-            {room.players.map((p) => (
-              <div key={p.id}>
-                {skillMode === "gekong" && p.id !== meId && (
-                  <button
-                    type="button"
-                    className="mb-1 rounded bg-[#8b1e12] px-2 py-1 text-xs text-[#f4e6c8]"
-                    onClick={() => act({ type: "skill", skillId: "gekong", opponentId: p.id })}
-                  >
-                    隔空对准 {p.name}
-                  </button>
-                )}
+            {orderedPlayers.map((p) => {
+              const mat = (
                 <PlayerMat
                   player={p}
                   mine={p.id === meId}
@@ -298,8 +296,38 @@ export function GameTable({ code }: { code: string }) {
                   onTomato={(cell) => act({ type: "tomato", cell })}
                   onTomyum={(cell, delta) => act({ type: "tomyum", cell, delta })}
                 />
-              </div>
-            ))}
+              );
+              const gekong =
+                skillMode === "gekong" && p.id !== meId ? (
+                  <button
+                    type="button"
+                    className="mb-1 min-h-11 rounded bg-[#8b1e12] px-2 py-2 text-xs text-[#f4e6c8]"
+                    onClick={() => act({ type: "skill", skillId: "gekong", opponentId: p.id })}
+                  >
+                    隔空对准 {p.name}
+                  </button>
+                ) : null;
+              if (p.id === meId) {
+                return (
+                  <div key={p.id}>
+                    {mat}
+                  </div>
+                );
+              }
+              return (
+                <div key={p.id}>
+                  {gekong}
+                  <details className="md:hidden">
+                    <summary className="panel mb-1 cursor-pointer text-sm">
+                      {p.name} · {p.vp} VP
+                      {p.ready ? " · 已结束" : ""}
+                    </summary>
+                    {mat}
+                  </details>
+                  <div className="hidden md:block">{mat}</div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -318,6 +346,7 @@ export function GameTable({ code }: { code: string }) {
         />
       )}
       {copied && <p className="mt-2 text-center text-[#e0b052]">{copied}</p>}
+      <div className="sticky-actions">{actionButtons()}</div>
     </main>
   );
 }

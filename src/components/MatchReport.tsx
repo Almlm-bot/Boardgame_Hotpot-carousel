@@ -58,10 +58,10 @@ export function MatchReport({ id }: { id: string }) {
   const ranked = [...s.players].sort((a, b) => b.vp - a.vp);
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
+    <main className="mx-auto max-w-3xl px-3 py-6 sm:px-4 sm:py-10">
       <header className="cream-text mb-6">
         <p className="text-sm opacity-80">房间 {s.code} · {s.turn} 拍</p>
-        <h1 className="display text-4xl text-[#e0b052]">对局战报</h1>
+        <h1 className="display text-3xl text-[#e0b052] sm:text-4xl">对局战报</h1>
         <p className="mt-2">
           大胃王：{ranked.filter((p) => s.winners.includes(p.id)).map((p) => p.name).join("、")}
         </p>

@@ -19,6 +19,12 @@ export const metadata: Metadata = {
   description: "2–4 人网页白盒，房间码联机抢菜",
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover" as const,
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="zh-CN" className={`${sans.variable} ${display.variable} h-full antialiased`}>
