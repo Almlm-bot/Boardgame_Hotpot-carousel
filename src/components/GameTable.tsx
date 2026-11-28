@@ -8,7 +8,7 @@ import { BeltBoard } from "./BeltBoard";
 import { PlayerMat, PotPicker } from "./PlayerMat";
 import { SurveyModal } from "./SurveyModal";
 
-type RoomView = RoomState & { deckCount: number };
+type RoomView = RoomState & { deckCount: number; serverNow?: number };
 
 async function copyText(value: string) {
   try {
@@ -266,7 +266,15 @@ export function GameTable({ code }: { code: string }) {
       {(room.phase === "action" || room.phase === "ended") && (
         <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="space-y-3">
-            <BeltBoard belt={room.belt} me={me} onTake={(cell) => act({ type: "take", cell })} />
+            <BeltBoard
+              belt={room.belt}
+              me={me}
+              moving={room.phase === "action"}
+              beltAnchorAt={room.beltAnchorAt}
+              beltStepMs={room.beltStepMs}
+              serverNow={room.serverNow}
+              onTake={(cell) => act({ type: "take", cell })}
+            />
             {skillMode && (
               <div className="panel text-sm">
                 {skillMode === "cuishu" && "猛火催熟：点己锅 1–2 份，再确认。"}

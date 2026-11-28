@@ -101,6 +101,42 @@ function makePublicDeck(counts: Record<string, number>): Token[] {
   return shuffle(tokens);
 }
 
+export const BELT_STEP_MS = 1400;
+
+/** Move the belt clockwise and refill holes. One step per BELT_STEP_MS while the meal is in play. */
+export function advanceBelt(state: RoomState, now: number): number {
+  if (state.phase !== "action") return 0;
+  if (!state.beltStepMs) state.beltStepMs = BELT_STEP_MS;
+  if (!state.beltAnchorAt) {
+    state.beltAnchorAt = now;
+    return 0;
+  }
+  let steps = Math.floor((now - state.beltAnchorAt) / state.beltStepMs);
+  if (steps <= 0) return 0;
+  const cap = 2000;
+  if (steps > cap) {
+    state.beltAnchorAt += (steps - cap) * state.beltStepMs;
+    steps = cap;
+  }
+  for (let i = 0; i < steps; i++) {
+    rotateBelt(state);
+    refill(state);
+  }
+  state.beltAnchorAt += steps * state.beltStepMs;
+  return steps;
+}
+
+function stomachRoom(p: PlayerState): number {
+  return p.cap - p.stomach;
+}
+
+export function winnerIds(players: PlayerState[]): string[] {
+  const contenders = players.filter((p) => p.vp >= 30);
+  if (contenders.length === 0) return [];
+  const best = Math.max(...contenders.map(stomachRoom));
+  return contenders.filter((p) => stomachRoom(p) === best).map((p) => p.id);
+}
+
 function refill(state: RoomState) {
   for (let i = 0; i < 20; i++) {
     if (!state.belt[i] && state.deck.length > 12) {
@@ -368,18 +404,22 @@ function injectPrivates(state: RoomState) {
 }
 
 function checkEnd(state: RoomState) {
-  if (state.players.some((p) => p.vp >= 30)) {
-    state.phase = "ended";
-    const max = Math.max(...state.players.map((p) => p.vp));
-    state.winners = state.players.filter((p) => p.vp === max).map((x) => x.id);
-    const names = state.players
-      .filter((p) => p.vp === max)
-      .map((p) => p.name)
-      .join("、");
-    log(state, `终局！美味分 ${max}，大胃王：${names}`);
-    return true;
+  const contenders = state.players.filter((p) => p.vp >= 30);
+  if (contenders.length === 0) return false;
+  state.phase = "ended";
+  state.winners = winnerIds(state.players);
+  const names = state.players
+    .filter((p) => state.winners.includes(p.id))
+    .map((p) => p.name)
+    .join("、");
+  if (contenders.length === 1) {
+    log(state, `终局！${names} 达到 30，大胃王`);
+  } else if (state.winners.length === 1) {
+    log(state, `终局！同时达到 30，剩余胃量更多：${names} 为大胃王`);
+  } else {
+    log(state, `终局！同时达到 30 且剩余胃量相同，并列大胃王：${names}`);
   }
-  return false;
+  return true;
 }
 
 function nextBeat(state: RoomState) {
@@ -388,8 +428,6 @@ function nextBeat(state: RoomState) {
     injectPrivates(state);
   }
   state.turn += 1;
-  rotateBelt(state);
-  refill(state);
   tickHeat(state);
   for (const p of state.players) {
     const skipping = p.skipTurns > 0;
@@ -408,7 +446,7 @@ function nextBeat(state: RoomState) {
     p.pendingPill = null;
   }
   state.lastTakes = [];
-  log(state, `第 ${state.turn} 拍：传送带转 1 格并补货，全场火候 −1`);
+  log(state, `第 ${state.turn} 拍：全场火候 −1。传送带仍在自行转动`);
 }
 
 function tryAdvance(state: RoomState) {
@@ -445,7 +483,9 @@ function beginDeal(state: RoomState) {
     drawSauce(state, p);
   }
   state.phase = "action";
-  log(state, "开局：传送带铺满，每人抽 2 张蘸料。第 1 拍开始");
+  state.beltAnchorAt = Date.now();
+  state.beltStepMs = BELT_STEP_MS;
+  log(state, "开局：传送带铺满并开始持续顺时针转，每人抽 2 张蘸料。第 1 拍开始");
 }
 
 export function createRoomState(
@@ -667,6 +707,7 @@ export function applyAction(
   if (next.phase !== "action" && action.type !== "forceReady") {
     throw new GameError("还没开局");
   }
+  if (next.phase === "action") advanceBelt(next, Date.now());
 
   if (action.type === "take") takeFood(next, me, action.cell);
   else if (action.type === "eat") eatFood(next, me, action.cell, action.usePill, action.force);
@@ -731,6 +772,7 @@ export function publicView(state: RoomState) {
     deckCount: state.deck.length,
     sauceCount: state.sauceDeck.length,
     skillCount: state.skillDeck.length,
+    serverNow: Date.now(),
   };
 }
 

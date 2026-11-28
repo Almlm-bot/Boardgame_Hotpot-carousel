@@ -1,4 +1,4 @@
-import { applyAction, createRoomState, joinState, matchSummary } from "./game/engine";
+import { advanceBelt, applyAction, createRoomState, joinState, matchSummary } from "./game/engine";
 import type { ClientAction, RoomState } from "./game/types";
 import { GameError } from "./game/types";
 import { sql } from "./db";
@@ -57,6 +57,20 @@ export async function getRoom(code: string): Promise<RoomState | null> {
   const row = await getRoomRow(code);
   if (!row) return null;
   return parseState(row.state);
+}
+
+/** Persist clockwise belt steps that came due while the meal is in play. */
+export async function syncBelt(code: string): Promise<RoomState | null> {
+  const state = await getRoom(code);
+  if (!state || state.phase !== "action") return state;
+  const now = Date.now();
+  const step = state.beltStepMs ?? 1400;
+  const due = !state.beltAnchorAt || now - state.beltAnchorAt >= step;
+  if (!due) return state;
+  return mutate(code, (current) => {
+    advanceBelt(current, Date.now());
+    return current;
+  });
 }
 
 export type MyRoom = {

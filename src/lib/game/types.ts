@@ -117,6 +117,9 @@ export interface RoomState {
   turn: number;
   roundOneDone: boolean;
   belt: (Token | null)[];
+  /** When the current belt layout became current. The belt steps on its own from here. */
+  beltAnchorAt?: number;
+  beltStepMs?: number;
   deck: Token[];
   sauceDeck: string[];
   skillDeck: string[];
