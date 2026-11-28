@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
-type User = { id: string; username: string };
+type User = { id: string; username: string; isAdmin?: boolean };
 
 export function Lobby() {
   const [user, setUser] = useState<User | null>(null);
@@ -133,6 +133,13 @@ export function Lobby() {
           <section className="panel">
             <h2 className="display text-2xl">开新桌</h2>
             <p className="mt-1 text-sm opacity-80">你好，{user.username}。4 位房间码，可选密码。</p>
+            {user.isAdmin && (
+              <p className="mt-2 text-sm">
+                <a href="/admin" className="font-semibold underline">
+                  牌库设置（管理员）
+                </a>
+              </p>
+            )}
             <label className="mt-4 block text-sm">
               房间密码（可空）
               <input

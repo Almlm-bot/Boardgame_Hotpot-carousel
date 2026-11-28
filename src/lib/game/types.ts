@@ -103,6 +103,12 @@ export interface PlayerState {
   bustCount: number;
 }
 
+export interface DeckCounts {
+  foods: Record<string, number>;
+  sauces: Record<string, number>;
+  skills: Record<string, number>;
+}
+
 export interface RoomState {
   code: string;
   hostId: string;
@@ -116,6 +122,7 @@ export interface RoomState {
   skillDeck: string[];
   sauceDiscard: string[];
   skillDiscard: string[];
+  decks?: DeckCounts;
   players: PlayerState[];
   lastTakes: TakeRecord[];
   events: GameEvent[];

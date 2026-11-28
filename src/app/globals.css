@@ -13,10 +13,13 @@
   --leaf: #3d6b3a;
 }
 
-html,
-body {
+html {
   min-height: 100%;
   overflow-x: clip;
+}
+
+body {
+  min-height: 100%;
 }
 
 html {
@@ -169,7 +172,7 @@ button {
   }
 
   .food-chip {
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     padding: 0.15rem 0.2rem !important;
     border-radius: 10px 10px 40% 40%;
   }

@@ -16,6 +16,13 @@ export async function requireUser(req: NextRequest): Promise<User | NextResponse
   return user;
 }
 
+export async function requireAdmin(req: NextRequest): Promise<User | NextResponse> {
+  const user = await requireUser(req);
+  if (!isUser(user)) return user;
+  if (!user.isAdmin) return fail("没有管理员权限", 403);
+  return user;
+}
+
 export function isUser(v: User | NextResponse): v is User {
   return !(v instanceof NextResponse);
 }

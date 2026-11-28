@@ -3,6 +3,7 @@ import type { ClientAction, RoomState } from "./game/types";
 import { GameError } from "./game/types";
 import { sql } from "./db";
 import { hashSecret, randomId, verifySecret } from "./secret";
+import { loadDeckSettings } from "./settings";
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
@@ -30,7 +31,8 @@ export async function createRoom(
 ) {
   const code = await uniqueCode();
   const password_hash = password ? await hashSecret(password) : null;
-  const state = createRoomState(code, hostId, hostName, Boolean(password));
+  const decks = await loadDeckSettings();
+  const state = createRoomState(code, hostId, hostName, Boolean(password), decks);
   await sql(
     "insert into rooms (code, host_id, password_hash, version, state) values ($1, $2, $3, 1, $4)",
     [code, hostId, password_hash, JSON.stringify(state)],

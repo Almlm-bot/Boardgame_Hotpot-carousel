@@ -156,7 +156,7 @@ export function PotPicker({ onPick }: { onPick: (id: PotId) => void }) {
           type="button"
           key={pot.id}
           onClick={() => onPick(pot.id)}
-          className="panel p-4 text-left transition hover:-translate-y-0.5"
+          className="panel min-h-11 p-4 text-left transition hover:-translate-y-0.5"
           style={{ borderColor: pot.accent }}
         >
           <div className="display text-xl">{pot.name}</div>

@@ -5,13 +5,13 @@ import {
   POTS,
   PRIVATE_BY_POT,
   PUBLIC_IDS,
-  SAUCE_IDS,
-  SKILL_IDS,
 } from "./cards";
+import { copiesFromCounts, defaultDeckCounts } from "./decks";
 import { accessCells } from "./belt";
 import type {
   ClientAction,
   Color,
+  DeckCounts,
   PlayerState,
   PotCell,
   RoomState,
@@ -86,22 +86,19 @@ function assignSeats(players: PlayerState[]) {
   });
 }
 
-function makePublicDeck(): Token[] {
+function roomDecks(state: RoomState): DeckCounts {
+  return state.decks ?? defaultDeckCounts();
+}
+
+function makePublicDeck(counts: Record<string, number>): Token[] {
   const tokens: Token[] = [];
   for (const id of PUBLIC_IDS) {
-    for (let i = 0; i < 3; i++) {
+    const n = Math.max(0, Math.floor(counts[id] ?? 0));
+    for (let i = 0; i < n; i++) {
       tokens.push({ uid: uid(), defId: id, beltTurn: 0 });
     }
   }
   return shuffle(tokens);
-}
-
-function makeCopies(ids: string[], copies: number): string[] {
-  const out: string[] = [];
-  for (const id of ids) {
-    for (let i = 0; i < copies; i++) out.push(id);
-  }
-  return shuffle(out);
 }
 
 function refill(state: RoomState) {
@@ -138,20 +135,20 @@ function firstEmptyPot(p: PlayerState): number {
 function drawFrom(
   deck: string[],
   discard: string[],
-  ids: string[],
+  counts: Record<string, number>,
 ): string | null {
   if (deck.length === 0) {
     deck.push(...shuffle(discard.splice(0, discard.length)));
   }
   if (deck.length === 0) {
-    deck.push(...makeCopies(ids, 2));
+    deck.push(...shuffle(copiesFromCounts(counts)));
   }
   return deck.shift() ?? null;
 }
 
 function drawSauce(state: RoomState, p: PlayerState): boolean {
   if (p.sauces.length >= 2) return false;
-  const card = drawFrom(state.sauceDeck, state.sauceDiscard, SAUCE_IDS);
+  const card = drawFrom(state.sauceDeck, state.sauceDiscard, roomDecks(state).sauces);
   if (!card) return false;
   p.sauces.push(card);
   return true;
@@ -159,7 +156,7 @@ function drawSauce(state: RoomState, p: PlayerState): boolean {
 
 function drawSkill(state: RoomState, p: PlayerState): boolean {
   if (p.skills.length >= 3) return false;
-  const card = drawFrom(state.skillDeck, state.skillDiscard, SKILL_IDS);
+  const card = drawFrom(state.skillDeck, state.skillDiscard, roomDecks(state).skills);
   if (!card) return false;
   p.skills.push(card);
   return true;
@@ -354,13 +351,20 @@ function bust(state: RoomState, p: PlayerState) {
 }
 
 function injectPrivates(state: RoomState) {
-  const extra: Token[] = ALL_PRIVATE_IDS.map((id) => ({
-    uid: uid(),
-    defId: id,
-    beltTurn: state.turn,
-  }));
+  const counts = roomDecks(state).foods;
+  const extra: Token[] = [];
+  for (const id of ALL_PRIVATE_IDS) {
+    const n = Math.max(0, Math.floor(counts[id] ?? 0));
+    for (let i = 0; i < n; i++) {
+      extra.push({ uid: uid(), defId: id, beltTurn: state.turn });
+    }
+  }
+  if (extra.length === 0) {
+    log(state, "第一轮结束，本局未配置私房菜");
+    return;
+  }
   state.deck = shuffle([...state.deck, ...extra]);
-  log(state, "第一轮结束，12 道私房菜洗入补货堆");
+  log(state, `第一轮结束，${extra.length} 道私房菜洗入补货堆`);
 }
 
 function checkEnd(state: RoomState) {
@@ -419,11 +423,13 @@ function tryAdvance(state: RoomState) {
 
 function beginDeal(state: RoomState) {
   assignSeats(state.players);
-  state.sauceDeck = makeCopies(SAUCE_IDS, 2);
-  state.skillDeck = makeCopies(SKILL_IDS, 2);
+  const decks = roomDecks(state);
+  state.decks = decks;
+  state.sauceDeck = shuffle(copiesFromCounts(decks.sauces));
+  state.skillDeck = shuffle(copiesFromCounts(decks.skills));
   state.sauceDiscard = [];
   state.skillDiscard = [];
-  state.deck = makePublicDeck();
+  state.deck = makePublicDeck(decks.foods);
   state.belt = Array.from({ length: 20 }, () => null);
   state.turn = 0;
   refill(state);
@@ -431,7 +437,9 @@ function beginDeal(state: RoomState) {
   for (const p of state.players) {
     const pot = p.potId ? POTS[p.potId] : POTS.spicy;
     p.cap = pot.cap;
-    p.privateHints = p.potId ? [...PRIVATE_BY_POT[p.potId]] : [];
+    p.privateHints = p.potId
+      ? PRIVATE_BY_POT[p.potId].filter((id) => (decks.foods[id] ?? 0) > 0)
+      : [];
     p.extraEatThisTurn = 1;
     drawSauce(state, p);
     drawSauce(state, p);
@@ -445,6 +453,7 @@ export function createRoomState(
   hostId: string,
   hostName: string,
   hasPassword: boolean,
+  decks: DeckCounts = defaultDeckCounts(),
 ): RoomState {
   return {
     code,
@@ -459,6 +468,7 @@ export function createRoomState(
     skillDeck: [],
     sauceDiscard: [],
     skillDiscard: [],
+    decks,
     players: [emptyPlayer(hostId, hostName, 0)],
     lastTakes: [],
     events: [{ at: Date.now(), turn: 0, text: `${hostName} 开了房间 ${code}` }],
@@ -717,6 +727,7 @@ export function applyAction(
 export function publicView(state: RoomState) {
   return {
     ...state,
+    decks: undefined,
     deckCount: state.deck.length,
     sauceCount: state.sauceDeck.length,
     skillCount: state.skillDeck.length,
