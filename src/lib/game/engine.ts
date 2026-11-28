@@ -7,7 +7,7 @@ import {
   PUBLIC_IDS,
 } from "./cards";
 import { copiesFromCounts, defaultDeckCounts } from "./decks";
-import { accessCells } from "./belt";
+import { accessCells, beltFraction, seenCell } from "./belt";
 import type {
   ClientAction,
   Color,
@@ -530,13 +530,23 @@ export function joinState(state: RoomState, userId: string, name: string) {
   log(state, `${name} 入座`);
 }
 
-function takeFood(state: RoomState, p: PlayerState, cellIndex: number) {
+function takeFood(state: RoomState, p: PlayerState, cellIndex: number, tokenUid?: string) {
   canAct(p, "take");
   if (p.tookThisTurn) throw new GameError("本拍已经拿过菜");
-  if (!accessCells(p).includes(cellIndex)) throw new GameError("这格不在你的夹菜范围");
-  const token = state.belt[cellIndex];
-  if (token) {
-    state.belt[cellIndex] = null;
+  const reach = accessCells(p);
+  let index = cellIndex;
+  if (tokenUid) {
+    const logical = state.belt.findIndex((token) => token?.uid === tokenUid);
+    if (logical >= 0) index = logical;
+  }
+  const fraction = beltFraction(state.beltAnchorAt, state.beltStepMs, Date.now());
+  const visible = seenCell(index, fraction);
+  if (!reach.includes(visible) && !reach.includes(index)) {
+    throw new GameError("这格不在你的夹菜范围");
+  }
+  const token = state.belt[index];
+  if (token && (!tokenUid || token.uid === tokenUid)) {
+    state.belt[index] = null;
     placeInPot(state, p, token, token.beltTurn);
     p.tookThisTurn = true;
     state.lastTakes.push({
@@ -709,7 +719,7 @@ export function applyAction(
   }
   if (next.phase === "action") advanceBelt(next, Date.now());
 
-  if (action.type === "take") takeFood(next, me, action.cell);
+  if (action.type === "take") takeFood(next, me, action.cell, action.tokenUid);
   else if (action.type === "eat") eatFood(next, me, action.cell, action.usePill, action.force);
   else if (action.type === "skill") playSkill(next, me, action);
   else if (action.type === "tomato") {

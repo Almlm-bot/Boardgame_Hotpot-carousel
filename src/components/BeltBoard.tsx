@@ -1,14 +1,37 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { accessCells, BELT_POS, SEAT_LABEL } from "@/lib/game/belt";
+import {
+  accessCells,
+  beltFraction,
+  beltSteps,
+  BELT_POS,
+  displayPoint,
+  rotateCell,
+  seenCell,
+  turnsToFace,
+} from "@/lib/game/belt";
 import type { PlayerState, Token } from "@/lib/game/types";
 import { FoodChip } from "./FoodChip";
 
-function cellAt(index: number, progress: number): [number, number] {
-  const [c0, r0] = BELT_POS[index];
-  const [c1, r1] = BELT_POS[(index + 1) % BELT_POS.length];
-  return [c0 + (c1 - c0) * progress, r0 + (r1 - r0) * progress];
+type TakeHandler = (tokenUid: string, cell: number) => void;
+
+function poseAt(
+  baseIndex: number,
+  anchor: number | undefined,
+  step: number | undefined,
+  moving: boolean,
+  turns: number,
+  now: number,
+) {
+  const steps = moving ? beltSteps(anchor, step, now) : 0;
+  const fraction = moving ? beltFraction(anchor, step, now) : 0;
+  const logical = (baseIndex + steps) % 20;
+  return {
+    logical,
+    seen: seenCell(logical, fraction),
+    point: displayPoint(logical, fraction, turns),
+  };
 }
 
 export function BeltBoard({
@@ -22,57 +45,81 @@ export function BeltBoard({
 }: {
   belt: (Token | null)[];
   me: PlayerState | undefined;
-  onTake: (cell: number) => void;
+  onTake: TakeHandler;
   moving: boolean;
   beltAnchorAt?: number;
   beltStepMs?: number;
   serverNow?: number;
 }) {
   const reach = new Set(me ? accessCells(me) : []);
+  const turns = turnsToFace(me?.seat ?? 2);
   const chips = useRef(new Map<string, HTMLDivElement>());
   const skew = useRef(0);
-  const stamp = `${beltAnchorAt ?? 0}:${serverNow ?? 0}:${belt.map((t) => t?.uid ?? "").join(",")}`;
-
-  function progressNow() {
-    if (!moving || !beltAnchorAt || !beltStepMs) return 0;
-    const elapsed = Date.now() + skew.current - beltAnchorAt;
-    if (elapsed <= 0) return 0;
-    return (elapsed % beltStepMs) / beltStepMs;
-  }
-
-  function place(index: number, progress: number, el: HTMLDivElement | null) {
-    if (!el) return;
-    const [c, r] = cellAt(index, progress);
-    el.style.left = `${(c / 6) * 100}%`;
-    el.style.top = `${(r / 6) * 100}%`;
-  }
+  const latest = useRef({
+    belt,
+    beltAnchorAt,
+    beltStepMs,
+    moving,
+    reach,
+    onTake,
+    turns,
+  });
 
   useEffect(() => {
+    latest.current = { belt, beltAnchorAt, beltStepMs, moving, reach, onTake, turns };
     if (serverNow) skew.current = serverNow - Date.now();
-    const progress = progressNow();
-    belt.forEach((token, index) => {
-      if (!token) return;
-      place(index, progress, chips.current.get(token.uid) ?? null);
-    });
-    if (!moving || !beltAnchorAt || !beltStepMs || !serverNow) return;
+  });
+
+  useEffect(() => {
     let frame = 0;
-    const loop = () => {
-      const p = progressNow();
-      belt.forEach((token, index) => {
+    const draw = () => {
+      const { belt: tokens, reach: zone } = latest.current;
+      tokens.forEach((token, index) => {
         if (!token) return;
-        place(index, p, chips.current.get(token.uid) ?? null);
+        const el = chips.current.get(token.uid);
+        if (!el) return;
+        const { beltAnchorAt: anchor, beltStepMs: step, moving: live, turns: face } = latest.current;
+        const { seen, point } = poseAt(index, anchor, step, live, face, Date.now() + skew.current);
+        const [c, r] = point;
+        el.style.left = `${(c / 6) * 100}%`;
+        el.style.top = `${(r / 6) * 100}%`;
+        const allowed = zone.has(seen);
+        el.style.pointerEvents = allowed ? "auto" : "none";
+        el.style.opacity = allowed ? "1" : "0.45";
       });
-      frame = requestAnimationFrame(loop);
+      frame = requestAnimationFrame(draw);
     };
-    frame = requestAnimationFrame(loop);
+    frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-    // The frame loop reads the latest belt through this render's closure.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stamp, moving, beltAnchorAt, beltStepMs, serverNow]);
+  }, []);
+
+  function takeUid(uid: string, now: number) {
+    const { belt: tokens, reach: zone, onTake: take, beltAnchorAt: anchor, beltStepMs: step, moving: live, turns: face } =
+      latest.current;
+    const base = tokens.findIndex((token) => token?.uid === uid);
+    if (base < 0) return;
+    const { seen } = poseAt(base, anchor, step, live, face, now);
+    if (!zone.has(seen)) return;
+    take(uid, seen);
+  }
+
+  function takeCell(cell: number, now: number) {
+    const { belt: tokens, reach: zone, onTake: take, beltAnchorAt: anchor, beltStepMs: step, moving: live, turns: face } =
+      latest.current;
+    if (!zone.has(cell)) return;
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (!token) continue;
+      if (poseAt(i, anchor, step, live, face, now).seen === cell) {
+        take(token.uid, cell);
+        return;
+      }
+    }
+  }
 
   return (
-    <div className="belt-board relative mx-auto w-full max-w-[560px]">
-      <div className="rounded-xl p-1 sm:p-2" style={{ background: "linear-gradient(145deg, #2b130c, #5a2e1d)" }}>
+    <div className="belt-board relative mx-auto w-full max-w-[640px]">
+      <div className="rounded-[28px] p-2 sm:p-3" style={{ background: "radial-gradient(circle at 50% 45%, #6a3018, #2b130c 72%)" }}>
         <div className="relative">
           <div
             className="grid aspect-square"
@@ -82,7 +129,7 @@ export function BeltBoard({
             }}
           >
             {belt.map((_, i) => {
-              const [c, r] = BELT_POS[i];
+              const [c, r] = rotateCell(BELT_POS[i][0], BELT_POS[i][1], turns);
               const mine = reach.has(i);
               return (
                 <div
@@ -90,27 +137,31 @@ export function BeltBoard({
                   className={`min-h-0 min-w-0 p-0.5 ${mine ? "reach" : ""}`}
                   style={{ gridColumn: c + 1, gridRow: r + 1 }}
                 >
-                  <div className={`h-full min-h-10 rounded-md ${mine ? "bg-black/20" : "bg-black/10"}`} />
+                  <button
+                    type="button"
+                    aria-label={mine ? `夹第 ${i} 格` : "传送带"}
+                    disabled={!mine}
+                    onClick={() => takeCell(i, Date.now() + skew.current)}
+                    className={`h-full min-h-10 w-full rounded-md ${mine ? "bg-[#e0b052]/25" : "bg-black/25"}`}
+                  />
                 </div>
               );
             })}
             <div
-              className="grid place-items-center px-1 text-center text-[#f4e6c8]"
+              className="grid place-items-center px-2 text-center text-[#f4e6c8]"
               style={{ gridColumn: "2 / 6", gridRow: "2 / 6" }}
             >
               <div>
-                <div className="display text-base sm:text-2xl">旋转小火锅</div>
-                <div className="text-[10px] opacity-80 sm:text-xs">传送带一直顺时针转</div>
-                <div className="text-[10px] opacity-80 sm:text-xs">只夹面前格子里的菜</div>
-                {me && <div className="mt-1 text-[10px] opacity-70 sm:text-[11px]">你在{SEAT_LABEL[me.seat]}座</div>}
+                <div className="display text-xl sm:text-3xl">旋转小火锅</div>
+                <div className="mt-1 text-[11px] opacity-80 sm:text-xs">近侧虚线是你能夹的格子</div>
+                <div className="text-[11px] opacity-80 sm:text-xs">点你看见的那盘菜</div>
               </div>
             </div>
           </div>
           <div className="pointer-events-none absolute inset-0">
             {belt.map((token, i) => {
               if (!token) return null;
-              const mine = reach.has(i);
-              const [c, r] = cellAt(i, 0);
+              const [c, r] = displayPoint(i, 0, turns);
               return (
                 <div
                   key={token.uid}
@@ -118,7 +169,7 @@ export function BeltBoard({
                     if (el) chips.current.set(token.uid, el);
                     else chips.current.delete(token.uid);
                   }}
-                  className="pointer-events-auto absolute p-0.5"
+                  className="absolute p-0.5"
                   style={{
                     left: `${(c / 6) * 100}%`,
                     top: `${(r / 6) * 100}%`,
@@ -126,12 +177,7 @@ export function BeltBoard({
                     height: `${100 / 6}%`,
                   }}
                 >
-                  <FoodChip
-                    token={token}
-                    compact
-                    dim={!mine}
-                    onClick={mine ? () => onTake(i) : undefined}
-                  />
+                  <FoodChip token={token} compact onClick={() => takeUid(token.uid, Date.now() + skew.current)} />
                 </div>
               );
             })}

@@ -57,3 +57,48 @@ export function accessCells(p: PlayerState): number[] {
 }
 
 export const SEAT_LABEL = ["上", "右", "下", "左"];
+
+/** Quarter-turns clockwise so this seat's edge is the near side of the table. */
+export function turnsToFace(seat: number): number {
+  return (2 - seat + 4) % 4;
+}
+
+export function rotateCell(c: number, r: number, turns: number): [number, number] {
+  let col = c;
+  let row = r;
+  const n = ((turns % 4) + 4) % 4;
+  for (let i = 0; i < n; i++) {
+    const nextCol = 5 - row;
+    const nextRow = col;
+    col = nextCol;
+    row = nextRow;
+  }
+  return [col, row];
+}
+
+export function beltSteps(anchor: number | undefined, step: number | undefined, now: number): number {
+  if (!anchor || !step) return 0;
+  const elapsed = now - anchor;
+  if (elapsed <= 0) return 0;
+  return Math.floor(elapsed / step);
+}
+
+export function beltFraction(anchor: number | undefined, step: number | undefined, now: number): number {
+  if (!anchor || !step) return 0;
+  const elapsed = now - anchor;
+  if (elapsed <= 0) return 0;
+  return (elapsed % step) / step;
+}
+
+/** Cell a tile is drawn on: the cell it has mostly entered. */
+export function seenCell(index: number, fraction: number): number {
+  const base = ((index % 20) + 20) % 20;
+  if (fraction >= 0.5) return (base + 1) % 20;
+  return base;
+}
+
+export function displayPoint(index: number, fraction: number, turns: number): [number, number] {
+  const [c0, r0] = rotateCell(...BELT_POS[index % 20], turns);
+  const [c1, r1] = rotateCell(...BELT_POS[(index + 1) % 20], turns);
+  return [c0 + (c1 - c0) * fraction, r0 + (r1 - r0) * fraction];
+}

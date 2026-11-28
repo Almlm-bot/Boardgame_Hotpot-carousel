@@ -169,7 +169,6 @@ export function GameTable({ code }: { code: string }) {
   }
 
   const share = room.matchId ? `${window.location.origin}/match/${room.matchId}` : "";
-  const orderedPlayers = [...room.players].sort((a, b) => Number(a.id !== meId) - Number(b.id !== meId));
   const phase = room.phase;
   const hostId = room.hostId;
   const playerCount = room.players.length;
@@ -264,22 +263,77 @@ export function GameTable({ code }: { code: string }) {
       )}
 
       {(room.phase === "action" || room.phase === "ended") && (
-        <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="space-y-3">
-            <BeltBoard
-              belt={room.belt}
-              me={me}
-              moving={room.phase === "action"}
-              beltAnchorAt={room.beltAnchorAt}
-              beltStepMs={room.beltStepMs}
-              serverNow={room.serverNow}
-              onTake={(cell) => act({ type: "take", cell })}
+        <div className="hotpot-table space-y-3">
+          <div className="flex flex-wrap justify-center gap-2">
+            {room.players
+              .filter((p) => p.id !== meId)
+              .map((p) => {
+                const pot = p.potId ? POTS[p.potId] : null;
+                const fullness = Math.min(100, Math.round((p.stomach / Math.max(1, p.cap)) * 100));
+                return (
+                  <div key={p.id} className="rival-plate">
+                    <div className="text-xs opacity-70">{p.name}</div>
+                    <div className="font-semibold">{pot?.name ?? "未选锅"}</div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#e7c9a4]">
+                      <div className="h-full bg-[#c23b2a]" style={{ width: `${fullness}%` }} />
+                    </div>
+                    <div className="mt-1 flex justify-between text-xs">
+                      <span>饱腹 {p.stomach}/{p.cap}</span>
+                      <span className="font-semibold text-[#8b1e12]">{p.vp} VP</span>
+                    </div>
+                    {skillMode === "gekong" && (
+                      <button
+                        type="button"
+                        className="mt-2 w-full rounded bg-[#8b1e12] px-2 py-1 text-xs text-[#f4e6c8]"
+                        onClick={() => act({ type: "skill", skillId: "gekong", opponentId: p.id })}
+                      >
+                        隔空对准
+                      </button>
+                    )}
+                    {skillMode === "kongwen" && (
+                      <div className="mt-2 grid grid-cols-3 gap-1">
+                        {p.cells.map((cell, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            className="rounded bg-white/80 px-1 py-1 text-[10px]"
+                            onClick={() => onCell(p.id, i)}
+                          >
+                            {cell ? FOODS[cell.token.defId]?.name.slice(0, 2) : "空"}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+          <BeltBoard
+            belt={room.belt}
+            me={me}
+            moving={room.phase === "action"}
+            beltAnchorAt={room.beltAnchorAt}
+            beltStepMs={room.beltStepMs}
+            serverNow={room.serverNow}
+            onTake={(tokenUid, cell) => act({ type: "take", cell, tokenUid })}
+          />
+          {me && (
+            <PlayerMat
+              player={me}
+              mine
+              selected={selected}
+              onCell={onCell}
+              onSkill={onSkill}
+              onTomato={(cell) => act({ type: "tomato", cell })}
+              onTomyum={(cell, delta) => act({ type: "tomyum", cell, delta })}
             />
+          )}
+          <div className="space-y-3">
             {skillMode && (
               <div className="panel text-sm">
                 {skillMode === "cuishu" && "猛火催熟：点己锅 1–2 份，再确认。"}
                 {skillMode === "kongwen" && "加汤控温：点任意锅 1–2 份，再确认。"}
-                {skillMode === "gekong" && "隔空夹菜：点下面一名对手。"}
+                {skillMode === "gekong" && "隔空夹菜：点对面的人。"}
                 {targets.length > 0 && skillMode !== "gekong" && (
                   <button type="button" className="mt-2 mr-2 min-h-11 rounded bg-[#8b1e12] px-3 py-2 text-[#f4e6c8] sm:mt-0" onClick={confirmSkill}>
                     确认打出
@@ -312,58 +366,13 @@ export function GameTable({ code }: { code: string }) {
                 </button>
               </div>
             )}
-            <ol className="panel max-h-40 overflow-auto p-3 text-xs">
-              {[...room.events].reverse().slice(0, 30).map((e, i) => (
+            <ol className="panel max-h-28 overflow-auto p-3 text-xs">
+              {[...room.events].reverse().slice(0, 12).map((e, i) => (
                 <li key={`${e.at}-${i}`}>
                   <span className="opacity-50">T{e.turn}</span> {e.text}
                 </li>
               ))}
             </ol>
-          </div>
-          <div className="space-y-3">
-            {orderedPlayers.map((p) => {
-              const mat = (
-                <PlayerMat
-                  player={p}
-                  mine={p.id === meId}
-                  selected={selected}
-                  onCell={onCell}
-                  onSkill={p.id === meId ? onSkill : undefined}
-                  onTomato={(cell) => act({ type: "tomato", cell })}
-                  onTomyum={(cell, delta) => act({ type: "tomyum", cell, delta })}
-                />
-              );
-              const gekong =
-                skillMode === "gekong" && p.id !== meId ? (
-                  <button
-                    type="button"
-                    className="mb-1 min-h-11 rounded bg-[#8b1e12] px-2 py-2 text-xs text-[#f4e6c8]"
-                    onClick={() => act({ type: "skill", skillId: "gekong", opponentId: p.id })}
-                  >
-                    隔空对准 {p.name}
-                  </button>
-                ) : null;
-              if (p.id === meId) {
-                return (
-                  <div key={p.id}>
-                    {mat}
-                  </div>
-                );
-              }
-              return (
-                <div key={p.id}>
-                  {gekong}
-                  <details className="md:hidden">
-                    <summary className="panel mb-1 cursor-pointer text-sm">
-                      {p.name} · {p.vp} VP
-                      {p.ready ? " · 已结束" : ""}
-                    </summary>
-                    {mat}
-                  </details>
-                  <div className="hidden md:block">{mat}</div>
-                </div>
-              );
-            })}
           </div>
         </div>
       )}

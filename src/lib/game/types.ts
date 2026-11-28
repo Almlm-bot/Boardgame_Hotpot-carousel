@@ -137,7 +137,7 @@ export interface RoomState {
 export type ClientAction =
   | { type: "start" }
   | { type: "selectPot"; potId: PotId }
-  | { type: "take"; cell: number }
+  | { type: "take"; cell: number; tokenUid?: string }
   | { type: "eat"; cell: number; usePill?: boolean; force?: boolean }
   | { type: "skill"; skillId: string; targets?: { playerId: string; cell: number }[]; opponentId?: string }
   | { type: "tomato"; cell: number }
