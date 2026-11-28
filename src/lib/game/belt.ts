@@ -38,15 +38,20 @@ export const BELT_POS: [number, number][] = [
   [0, 0],
 ];
 
+/** Six cells on the edge facing this seat, clockwise, including both corners of that edge. */
+export const EDGES: number[][] = [
+  [19, 0, 1, 2, 3, 4],
+  [4, 5, 6, 7, 8, 9],
+  [9, 10, 11, 12, 13, 14],
+  [14, 15, 16, 17, 18, 19],
+];
+
 export function accessCells(p: PlayerState): number[] {
   const set = new Set<number>();
-  for (const c of MIDS[p.seat] ?? []) set.add(c);
-  const left = CORNERS[p.seat];
-  const right = CORNERS[(p.seat + 1) % 4];
-  for (const c of left ?? []) set.add(c);
-  for (const c of right ?? []) set.add(c);
+  const edge = EDGES[p.seat] ?? [];
+  for (const c of edge) set.add(c);
   if (p.shunShuiActive) {
-    const tip = right?.[1] ?? 0;
+    const tip = edge[edge.length - 1] ?? 0;
     set.add((tip + 1) % 20);
     set.add((tip + 2) % 20);
   }
