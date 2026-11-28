@@ -10,6 +10,22 @@ import { SurveyModal } from "./SurveyModal";
 
 type RoomView = RoomState & { deckCount: number };
 
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    const el = document.createElement("textarea");
+    el.value = value;
+    el.setAttribute("readonly", "");
+    el.style.position = "fixed";
+    el.style.left = "-9999px";
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand("copy");
+    el.remove();
+  }
+}
+
 export function GameTable({ code }: { code: string }) {
   const [room, setRoom] = useState<RoomView | null>(null);
   const [meId, setMeId] = useState<string | null>(null);
@@ -19,6 +35,7 @@ export function GameTable({ code }: { code: string }) {
   const [skillMode, setSkillMode] = useState<string | null>(null);
   const [targets, setTargets] = useState<{ playerId: string; cell: number }[]>([]);
   const [copied, setCopied] = useState("");
+  const [codeCopied, setCodeCopied] = useState(false);
 
   const refresh = useCallback(async () => {
     const d = await api<{ room: RoomView }>(`/api/rooms/${code}`);
@@ -190,7 +207,18 @@ export function GameTable({ code }: { code: string }) {
     <main className="mx-auto max-w-6xl px-3 py-4 pb-24 text-[#2a140c] md:pb-4">
       <header className="cream-text mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="room-code display text-5xl tracking-[0.35em]">{room.code}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="room-code display text-5xl tracking-[0.35em]">{room.code}</div>
+            <button
+              type="button"
+              className="cream-text rounded bg-black/30 px-3 py-2 text-sm"
+              onClick={() => {
+                copyText(room.code).then(() => setCodeCopied(true));
+              }}
+            >
+              {codeCopied ? "已复制" : "复制房间码"}
+            </button>
+          </div>
           <div className="text-xs opacity-80">
             {room.hasPassword ? "有密码 · " : ""}
             {room.phase === "lobby" && "等待开局"}

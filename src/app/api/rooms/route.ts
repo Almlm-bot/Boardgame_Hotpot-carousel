@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fail, isUser, readJson, requireUser, asGameError } from "@/lib/http";
-import { clientKey, rateLimit } from "@/lib/rate-limit";
-import { createRoom } from "@/lib/rooms";
+import { rateLimit } from "@/lib/rate-limit";
+import { createRoom, listMyRooms } from "@/lib/rooms";
 import { publicView } from "@/lib/game/engine";
+
+export async function GET(req: NextRequest) {
+  const user = await requireUser(req);
+  if (!isUser(user)) return user;
+  if (!rateLimit(`rooms-list:${user.id}`, 60, 60_000)) return fail("刷新太频繁", 429);
+  const rooms = await listMyRooms(user.id);
+  return NextResponse.json({ rooms });
+}
 
 export async function POST(req: NextRequest) {
   const user = await requireUser(req);

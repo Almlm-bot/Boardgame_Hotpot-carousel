@@ -59,6 +59,39 @@ export async function getRoom(code: string): Promise<RoomState | null> {
   return parseState(row.state);
 }
 
+export type MyRoom = {
+  code: string;
+  hasPassword: boolean;
+  playerCount: number;
+};
+
+export async function listMyRooms(userId: string): Promise<MyRoom[]> {
+  const rows = await sql<{
+    code: string;
+    has_password: boolean;
+    player_count: number | string;
+  }>(
+    `select r.code,
+            (r.password_hash is not null) as has_password,
+            coalesce(jsonb_array_length(coalesce(r.state->'players', '[]'::jsonb)), 0) as player_count
+     from rooms r
+     where r.host_id = $1
+        or exists (
+          select 1
+          from jsonb_array_elements(coalesce(r.state->'players', '[]'::jsonb)) as p
+          where p->>'id' = $1
+        )
+     order by r.updated_at desc
+     limit 40`,
+    [userId],
+  );
+  return rows.map((row) => ({
+    code: row.code,
+    hasPassword: Boolean(row.has_password),
+    playerCount: Number(row.player_count) || 0,
+  }));
+}
+
 export async function joinRoom(
   code: string,
   userId: string,
